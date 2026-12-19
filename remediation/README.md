@@ -2,30 +2,43 @@
 
 [← Back to README](../README.md)
 
-The first Trivy scan showed 137 findings in the frontend image and 72 in the backend. This folder has the fixes and a script that scans the old and new images side by side.
+My first Trivy scan found 137 vulnerabilities in the frontend image and 72 in the backend. This folder has the fixes I made and the script I used to scan the old and new images side by side.
+
+## What I changed
 
 | Image | Before | After |
 |---|---|---|
-| Frontend | `nginx:1.27-alpine` | `nginxinc/nginx-unprivileged:alpine` (current release, non-root) |
-| Backend | `hashicorp/http-echo:latest` | `http-echo-hardened:1.0`, rebuilt from source ([Dockerfile](http-echo/Dockerfile)) |
+| Frontend | `nginx:1.27-alpine` | `nginxinc/nginx-unprivileged:alpine`: current release, runs as non-root |
+| Backend | `hashicorp/http-echo:latest` | `http-echo-hardened:1.0`: rebuilt from source ([Dockerfile](http-echo/Dockerfile)) |
 
-## Why these fixes
+**Frontend.** Most of the nginx findings came from old packages in an old release, so I switched to a current one. I picked the unprivileged variant so it also runs as a normal user instead of root. That ties back to the Falco test, where running as root is what let the container read `/etc/shadow`.
 
-- **Frontend:** most of the nginx findings came from old packages in an old release. Moving to a current release fixes the ones that have been patched upstream. The unprivileged variant also runs as a normal user instead of root.
-- **Backend:** 71 of the 72 findings were in the Go binary, not the OS, so a newer base image wouldn't help. The Dockerfile rebuilds `http-echo` with a current Go toolchain and runs it on a distroless image (no shell, no package manager) as a non-root user.
+**Backend.** 71 of the original 72 findings were inside the Go binary, not the operating system, so swapping the base image wouldn't have fixed them. I wrote a Dockerfile that rebuilds `http-echo` from source with a current Go toolchain, then copies just the binary into a distroless image. That means no shell, no package manager, and a non-root user.
 
-## Running it
+## How I ran the scans
 
-You need Docker Desktop running. Nothing else to install, since Trivy runs in a container.
+I ran everything on my laptop with Docker Desktop. Trivy runs as a container, so there was nothing extra to install.
 
 ```powershell
 cd remediation
 .\rescan.ps1
 ```
 
-It pulls the images, builds the hardened backend, scans all four, and saves the output to `remediation/results/`. At the end it prints the `Total:` line for each one.
+The script pulls the original images, builds the hardened backend, scans all four, and saves the full output to `results/`.
 
-## Notes
+The first attempt failed because I ran it from the project root instead of the `remediation` folder. PowerShell couldn't find the script.
 
-- Results will vary a little depending on when you scan. New CVEs get published all the time and Trivy's database updates daily.
-- Anything still left after the re-scan is usually a CVE with no fix released yet. That's normal, and it gets documented rather than ignored.
+## Results
+
+| Image | Before | After | Change |
+|---|---|---|---:|
+| Frontend | 238 (3 critical, 77 high, 109 medium, 49 low) | 119 (1 critical, 32 high, 26 medium, 60 low) | −50% |
+| Backend | 94 (2 critical, 34 high, 51 medium, 4 low, 3 unknown) | 4 (all unknown) | −96% |
+
+For the backend "before", 3 findings were in the Debian OS packages and 91 were in the Go binary. After the rebuild, the Go binary had none. The 4 left are low-information Debian advisories that Trivy rates as `UNKNOWN`.
+
+## What I noticed
+
+- **Rebuilding beats re-tagging.** For Go apps, the vulnerabilities live in the compiled binary. A newer base image does nothing for them. Recompiling is the fix.
+- **The same image got worse over time.** `nginx:1.27-alpine` had 137 findings when I scanned it in September and 238 in December. Nothing about the image changed, only the number of publicly known CVEs. So these numbers are a snapshot. Running the scan on a different day will give slightly different totals.
+- **Some findings remain.** The frontend still has 119. I haven't sorted those yet into ones with a fix available and ones still waiting on an upstream patch. That's next.

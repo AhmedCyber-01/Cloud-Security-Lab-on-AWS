@@ -89,16 +89,22 @@ For `http-echo`, only 1 finding was in the OS packages (`tzdata`). The other 71 
 
 The non-root part matters beyond the CVE count. In Investigation 1 below, the test container ran as `root`, which is exactly what let it read `/etc/shadow`.
 
-<!-- AFTER-SCAN: replace this block once remediation/rescan.ps1 has been run -->
 ### After remediation
 
-| Image | Before | After |
-|---|---:|---:|
-| Frontend | 137 (2 critical, 38 high) | _pending re-scan_ |
-| Backend | 72 | _pending re-scan_ |
-<!-- /AFTER-SCAN -->
+I ran the before and after scans side by side on my laptop with Trivy in Docker, using [`rescan.ps1`](remediation/rescan.ps1). Both "before" numbers are from the same day as the "after" numbers, so the comparison is fair.
 
-How to reproduce the before/after scans: [remediation/README.md](remediation/README.md)
+| Image | Before | After | Change |
+|---|---|---|---:|
+| **Frontend**<br/><sub>`nginx:1.27-alpine` → `nginx-unprivileged:alpine`</sub> | **238**<br/><sub>3 critical · 77 high</sub> | **119**<br/><sub>1 critical · 32 high</sub> | **−50%** |
+| **Backend**<br/><sub>`http-echo:latest` → rebuilt `http-echo-hardened`</sub> | **94**<br/><sub>2 critical · 34 high</sub> | **4**<br/><sub>0 critical · 0 high</sub> | **−96%** |
+
+**Backend.** Rebuilding the Go binary with a current toolchain did exactly what I hoped. Of the original 94 findings, 91 were in the binary, and none of those came back. The 4 that are left are all rated `UNKNOWN` by Trivy, which usually means a minor Debian package advisory with no severity score.
+
+**Frontend.** Moving to a current, non-root nginx halved the findings and dropped the critical count from 3 to 1. That's a real improvement, but 119 is still a lot. I haven't gone through the remaining ones yet. That's the next step, mainly to check which have a fixed version available and which are still waiting on an upstream patch.
+
+**Something I didn't expect:** in September, `nginx:1.27-alpine` had **137** findings. When I scanned the exact same image again in December, it had **238**. The image didn't change. What changed is how many vulnerabilities are now publicly known in the packages it ships. Leaving an old image running doesn't keep it "as secure as it was." It quietly gets worse, which is why re-scanning regularly matters.
+
+Full details and raw output: [remediation/README.md](remediation/README.md)
 
 ---
 
@@ -213,7 +219,8 @@ Windows had extra users (`Authenticated Users`) on the `.pem` file's permissions
 - **Small instances hit limits fast.** Memory and disk both ran out before I got deep into the security testing.
 - **CloudTrail makes it very clear who did what.** Here it caught my own root-account habit.
 - **Kubernetes Secrets aren't encrypted just because they're called Secrets.** Base64 is encoding, not encryption.
-- **Test both sides.** Controls make a lot more sense when you check what should be allowed *and* what should be blocked.
+- **Test both sides.** Controls made a lot more sense once I checked what should be allowed *and* what should be blocked.
+- **Vulnerability counts go up on their own.** The same nginx image went from 137 to 238 findings in three months without me touching it.
 
 ---
 
@@ -221,6 +228,8 @@ Windows had extra users (`Authenticated Users`) on the `.pem` file's permissions
 
 - **Kubernetes audit logging**, so actions by service accounts are actually recorded
 - **Encryption at rest for Secrets**, or an external secrets manager
+- **Go through the 119 remaining nginx findings** and sort fixable from not-yet-fixed
+- **Redeploy the cluster with the hardened images** (so far I've scanned them, not deployed them)
 - **Pod security settings** on every deployment: `runAsNonRoot`, read-only root filesystem, dropped capabilities
 - **Falco with Kubernetes metadata**, so alerts show pod and namespace names instead of `<NA>`
 - **An IAM user with MFA** instead of root, plus a CloudTrail alert on root activity

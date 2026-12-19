@@ -1,5 +1,5 @@
 # Before/after Trivy scans for the remediation step.
-# Run from the remediation folder on any machine with Docker Desktop running:
+# I ran this from the remediation folder with Docker Desktop running:
 #   cd remediation
 #   .\rescan.ps1
 #
