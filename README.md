@@ -98,13 +98,15 @@ I ran the before and after scans side by side on my laptop with Trivy in Docker,
 | **Frontend**<br/><sub>`nginx:1.27-alpine` → `nginx-unprivileged:alpine`</sub> | **238**<br/><sub>3 critical · 77 high</sub> | **119**<br/><sub>1 critical · 32 high</sub> | **−50%** |
 | **Backend**<br/><sub>`http-echo:latest` → rebuilt `http-echo-hardened`</sub> | **94**<br/><sub>2 critical · 34 high</sub> | **4**<br/><sub>0 critical · 0 high</sub> | **−96%** |
 
-**Backend.** Rebuilding the Go binary with a current toolchain did exactly what I hoped. Of the original 94 findings, 91 were in the binary, and none of those came back. The 4 that are left are all rated `UNKNOWN` by Trivy, which usually means a minor Debian package advisory with no severity score.
+**Backend.** Rebuilding the Go binary with a current toolchain did exactly what I hoped. Of the original 94 findings, 91 were in the binary, and none of those came back. The 4 left are Debian advisories for `ca-certificates` and `tzdata` in the base image. All four already have fixed versions, so rebuilding on a newer distroless base should clear them.
+
+![Trivy before/after summary](images/trivy-rescan-summary.png)
 
 **Frontend.** Moving to a current, non-root nginx halved the findings and dropped the critical count from 3 to 1. That's a real improvement, but 119 is still a lot. I haven't gone through the remaining ones yet. That's the next step, mainly to check which have a fixed version available and which are still waiting on an upstream patch.
 
 **Something I didn't expect:** in September, `nginx:1.27-alpine` had **137** findings. When I scanned the exact same image again in December, it had **238**. The image didn't change. What changed is how many vulnerabilities are now publicly known in the packages it ships. Leaving an old image running doesn't keep it "as secure as it was." It quietly gets worse, which is why re-scanning regularly matters.
 
-Full details and raw output: [remediation/README.md](remediation/README.md)
+Full details: [remediation/README.md](remediation/README.md) · Raw Trivy output: [remediation/results/](remediation/results/)
 
 ---
 
@@ -244,5 +246,6 @@ Windows had extra users (`Authenticated Users`) on the `.pem` file's permissions
 └── remediation/       Fixed images + script to re-run the Trivy scans
     ├── http-echo/Dockerfile
     ├── rescan.ps1
+    ├── results/       Raw before/after Trivy output
     └── README.md
 ```

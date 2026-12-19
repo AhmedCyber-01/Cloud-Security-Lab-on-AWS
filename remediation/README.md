@@ -35,7 +35,18 @@ The first attempt failed because I ran it from the project root instead of the `
 | Frontend | 238 (3 critical, 77 high, 109 medium, 49 low) | 119 (1 critical, 32 high, 26 medium, 60 low) | −50% |
 | Backend | 94 (2 critical, 34 high, 51 medium, 4 low, 3 unknown) | 4 (all unknown) | −96% |
 
-For the backend "before", 3 findings were in the Debian OS packages and 91 were in the Go binary. After the rebuild, the Go binary had none. The 4 left are low-information Debian advisories that Trivy rates as `UNKNOWN`.
+![Trivy before/after summary](../images/trivy-rescan-summary.png)
+
+For the backend "before", 3 findings were in the Debian OS packages and 91 were in the Go binary. After the rebuild, Trivy reported the Go binary as clean (0). The 4 left are Debian advisories for `ca-certificates` (1) and `tzdata` (3) in the distroless base. All of them already have fixed versions, so a rebuild on a newer base image should clear them.
+
+Raw output for all four scans:
+
+| File | Image |
+|---|---|
+| [`nginx-before.txt`](results/nginx-before.txt) | `nginx:1.27-alpine` |
+| [`nginx-after.txt`](results/nginx-after.txt) | `nginxinc/nginx-unprivileged:alpine` |
+| [`http-echo-before.txt`](results/http-echo-before.txt) | `hashicorp/http-echo:latest` |
+| [`http-echo-after.txt`](results/http-echo-after.txt) | `http-echo-hardened:1.0` |
 
 ## What I noticed
 

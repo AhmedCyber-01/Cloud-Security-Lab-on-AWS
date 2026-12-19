@@ -6,6 +6,9 @@
 # Results are saved to remediation\results\ as text files.
 
 $ErrorActionPreference = "Stop"
+# Save output as UTF-8 so the table borders display properly on GitHub
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$PSDefaultParameterValues["Out-File:Encoding"] = "utf8"
 New-Item -ItemType Directory -Force -Path results | Out-Null
 
 # Trivy runs in a container, so nothing needs to be installed.
